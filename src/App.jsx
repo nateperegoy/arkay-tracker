@@ -3475,6 +3475,15 @@ const HOURLY_STATS_START_DATE = "2026-09-01";
 // though the source document has a figure for it — that month is already covered by live app
 // tracking (REPORTS_START_DATE), and including it here too would double-count it. Months not
 // listed had no recorded activity (not zero — just not tracked that month), so they're omitted.
+// 2025 income was only recorded per tax period (Apr-May, Jun-Aug, Sep-Dec), not per month.
+// The income chart spreads each period evenly across its months so 2025 reads as a fair line;
+// the monthly cards keep using HISTORICAL_FINANCIALS below.
+const HISTORICAL_PERIOD_INCOME = [
+  { year: 2025, months: [4, 5], income: 7469.31 },
+  { year: 2025, months: [6, 7, 8], income: 2874.0 },
+  { year: 2025, months: [9, 10, 11, 12], income: 3194.0 },
+];
+
 const HISTORICAL_FINANCIALS = [
   { year: 2025, month: 4, income: 7469.31, expenses: null },
   { year: 2025, month: 6, income: 2874.00, expenses: null },
@@ -3614,7 +3623,13 @@ function IncomeCompareChart({ monthlyFinancials }) {
   const prev = years.length > 1 ? years[years.length - 2] : cur - 1;
   const today = new Date();
   const lastMonthCur = cur === today.getFullYear() ? today.getMonth() + 1 : 12;
+  const periodRows = HISTORICAL_PERIOD_INCOME.filter((p) => p.year === prev);
+  const prevIsPeriodAvg = periodRows.length > 0;
   const series = (year, maxMonth) => Array.from({ length: 12 }, (_, i) => {
+    if (year === prev && prevIsPeriodAvg) {
+      const p = periodRows.find((r) => r.months.includes(i + 1));
+      return p ? p.income / p.months.length : null;
+    }
     const row = monthlyFinancials.find((m) => m.year === year && m.month === i + 1);
     const v = row && row.income > 0 ? row.income : null;
     return i + 1 <= maxMonth ? v : null;
@@ -3646,7 +3661,7 @@ function IncomeCompareChart({ monthlyFinancials }) {
     <div className="rounded-lg border bg-white p-4" style={{ borderColor: COLORS.line }}>
       <p className="font-display text-sm uppercase tracking-wide mb-1" style={{ color: COLORS.ink }}>Monthly income: {prev} vs {cur}</p>
       <div className="flex flex-wrap gap-x-4 gap-y-1 mb-2 text-xs font-body" style={{ color: COLORS.inkSoft }}>
-        <span className="flex items-center gap-1.5"><svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke={prevColor} strokeWidth="2" strokeDasharray="4 3" /></svg>{prev}: {formatMoney(totalPrev)}</span>
+        <span className="flex items-center gap-1.5"><svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke={prevColor} strokeWidth="2" strokeDasharray="4 3" /></svg>{prev}: {formatMoney(totalPrev)}{prevIsPeriodAvg ? " (spread by tax period)" : ""}</span>
         <span className="flex items-center gap-1.5"><svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke={curColor} strokeWidth="2.5" /></svg>{cur}: {formatMoney(totalCur)}</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Monthly income, ${prev} versus ${cur}`}>
@@ -3659,10 +3674,10 @@ function IncomeCompareChart({ monthlyFinancials }) {
         {labels.map((l, i) => <text key={i} x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill={COLORS.inkSoft}>{l}</text>)}
         <path d={path(prevData)} fill="none" stroke={prevColor} strokeWidth="2" strokeDasharray="5 4" strokeLinejoin="round" strokeLinecap="round" />
         <path d={path(curData)} fill="none" stroke={curColor} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-        {prevData.map((v, i) => v !== null && <circle key={`p${i}`} cx={x(i)} cy={y(v)} r="3.5" fill="white" stroke={prevColor} strokeWidth="2"><title>{`${names[i]} ${prev}: ${formatMoney(v)}`}</title></circle>)}
+        {prevData.map((v, i) => v !== null && <circle key={`p${i}`} cx={x(i)} cy={y(v)} r="3.5" fill="white" stroke={prevColor} strokeWidth="2"><title>{`${names[i]} ${prev}${prevIsPeriodAvg ? " (period average)" : ""}: ${formatMoney(v)}`}</title></circle>)}
         {curData.map((v, i) => v !== null && <circle key={`c${i}`} cx={x(i)} cy={y(v)} r="3.5" fill={curColor}><title>{`${names[i]} ${cur}: ${formatMoney(v)}`}</title></circle>)}
       </svg>
-      <p className="font-body text-xs mt-1" style={{ color: COLORS.inkSoft }}>Months with no income recorded show as gaps. Tap a dot for the amount.</p>
+      <p className="font-body text-xs mt-1" style={{ color: COLORS.inkSoft }}>{prevIsPeriodAvg ? `${prev} was recorded per tax period, so each period is averaged across its months (Apr-May, Jun-Aug, Sep-Dec). ` : ""}Months with no income recorded show as gaps. Tap a dot for the amount.</p>
     </div>
   );
 }
