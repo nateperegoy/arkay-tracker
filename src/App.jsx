@@ -3604,6 +3604,69 @@ function ReportDayPickerModal({ value, onSelect, onClose, timeLogs, workProgress
   );
 }
 
+// Two-line chart: monthly income, this year vs last year (Financials > Monthly & Annual).
+// Months with no income recorded are left as gaps instead of dropping to $0, and months that
+// haven't happened yet this year aren't drawn.
+function IncomeCompareChart({ monthlyFinancials }) {
+  const years = [...new Set(monthlyFinancials.map((m) => m.year))].sort();
+  if (years.length === 0) return null;
+  const cur = years[years.length - 1];
+  const prev = years.length > 1 ? years[years.length - 2] : cur - 1;
+  const today = new Date();
+  const lastMonthCur = cur === today.getFullYear() ? today.getMonth() + 1 : 12;
+  const series = (year, maxMonth) => Array.from({ length: 12 }, (_, i) => {
+    const row = monthlyFinancials.find((m) => m.year === year && m.month === i + 1);
+    const v = row && row.income > 0 ? row.income : null;
+    return i + 1 <= maxMonth ? v : null;
+  });
+  const prevData = series(prev, 12);
+  const curData = series(cur, lastMonthCur);
+  const max = Math.max(1, ...prevData.filter((v) => v !== null), ...curData.filter((v) => v !== null));
+  const step = max > 6000 ? 2000 : max > 3000 ? 1000 : max > 1500 ? 500 : 250;
+  const top = Math.ceil(max / step) * step;
+  const W = 680, H = 250, L = 52, R = 16, T = 14, B = 30;
+  const x = (i) => L + (i * (W - L - R)) / 11;
+  const y = (v) => T + (1 - v / top) * (H - T - B);
+  const path = (data) => {
+    let d = "", pen = false;
+    data.forEach((v, i) => {
+      if (v === null) { pen = false; return; }
+      d += `${pen ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)} `;
+      pen = true;
+    });
+    return d;
+  };
+  const ticks = []; for (let t = 0; t <= top; t += step) ticks.push(t);
+  const labels = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+  const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const curColor = COLORS.slate, prevColor = HUES.orange.color;
+  const totalCur = curData.reduce((a, v) => a + (v || 0), 0);
+  const totalPrev = prevData.reduce((a, v) => a + (v || 0), 0);
+  return (
+    <div className="rounded-lg border bg-white p-4" style={{ borderColor: COLORS.line }}>
+      <p className="font-display text-sm uppercase tracking-wide mb-1" style={{ color: COLORS.ink }}>Monthly income: {prev} vs {cur}</p>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 mb-2 text-xs font-body" style={{ color: COLORS.inkSoft }}>
+        <span className="flex items-center gap-1.5"><svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke={prevColor} strokeWidth="2" strokeDasharray="4 3" /></svg>{prev}: {formatMoney(totalPrev)}</span>
+        <span className="flex items-center gap-1.5"><svg width="22" height="8" aria-hidden="true"><line x1="0" y1="4" x2="22" y2="4" stroke={curColor} strokeWidth="2.5" /></svg>{cur}: {formatMoney(totalCur)}</span>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Monthly income, ${prev} versus ${cur}`}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke={COLORS.line} strokeWidth="1" />
+            <text x={L - 8} y={y(t) + 4} textAnchor="end" fontSize="11" fill={COLORS.inkSoft}>{t >= 1000 ? `$${t / 1000}k` : `$${t}`}</text>
+          </g>
+        ))}
+        {labels.map((l, i) => <text key={i} x={x(i)} y={H - 8} textAnchor="middle" fontSize="11" fill={COLORS.inkSoft}>{l}</text>)}
+        <path d={path(prevData)} fill="none" stroke={prevColor} strokeWidth="2" strokeDasharray="5 4" strokeLinejoin="round" strokeLinecap="round" />
+        <path d={path(curData)} fill="none" stroke={curColor} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+        {prevData.map((v, i) => v !== null && <circle key={`p${i}`} cx={x(i)} cy={y(v)} r="3.5" fill="white" stroke={prevColor} strokeWidth="2"><title>{`${names[i]} ${prev}: ${formatMoney(v)}`}</title></circle>)}
+        {curData.map((v, i) => v !== null && <circle key={`c${i}`} cx={x(i)} cy={y(v)} r="3.5" fill={curColor}><title>{`${names[i]} ${cur}: ${formatMoney(v)}`}</title></circle>)}
+      </svg>
+      <p className="font-body text-xs mt-1" style={{ color: COLORS.inkSoft }}>Months with no income recorded show as gaps. Tap a dot for the amount.</p>
+    </div>
+  );
+}
+
 function ReportsPanel({ orders, timeLogs, monthlyExpenses, workProgress, rates, onSaveExpense }) {
   const now = new Date();
   // Lets a month's logged expenses be corrected after saving (Financials → monthly list).
@@ -4467,6 +4530,7 @@ function ReportsPanel({ orders, timeLogs, monthlyExpenses, workProgress, rates, 
 
           {financialsView === "monthly" && (
             <div className="space-y-4">
+              <IncomeCompareChart monthlyFinancials={monthlyFinancials} />
               {monthlyFinancials.length === 0 ? (
                 <div className="rounded-lg border bg-white p-8 text-center" style={{ borderColor: COLORS.line }}>
                   <p className="font-body text-sm" style={{ color: COLORS.inkSoft }}>No financial data yet.</p>
