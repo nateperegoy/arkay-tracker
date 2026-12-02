@@ -221,7 +221,7 @@ function getMissingTimeLogDays(timeLogs) {
 
 // Flags a month once its own last calendar day has actually arrived (not just once we've
 // moved into the next month) — checked back 6 months plus the current one. Never flags
-// anything before August 2026, the month this tracker actually started being used for real.
+// anything before September 2026 (earlier months come from the spreadsheet figures).
 function getMissingExpenseMonths(monthlyExpenses) {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -230,7 +230,7 @@ function getMissingExpenseMonths(monthlyExpenses) {
   for (let i = 0; i <= 6; i++) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-    if (key < "2026-08") continue;
+    if (key < "2026-09") continue;
     const lastDayOfMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0);
     if (today < lastDayOfMonth) continue;
     if (loggedByMonth[key] === undefined) {
@@ -3460,7 +3460,8 @@ function isSampleEntry(entry) {
   return false;
 }
 
-const REPORTS_START_DATE = "2026-08-01";
+// Reports use the spreadsheet figures below through Aug 2026 and the app's own records from Sep 1, 2026.
+const REPORTS_START_DATE = "2026-09-01";
 // Hours-based stats ($/hour, days worked, etc.) use a separate, later start date than the rest
 // of Reports — hours logging wasn't consistent before this, so anything earlier gets excluded
 // from these specific figures even when viewing a broader period like "yearly" that would
@@ -3468,12 +3469,12 @@ const REPORTS_START_DATE = "2026-08-01";
 const HOURLY_STATS_START_DATE = "2026-09-01";
 
 // Imported directly from the user's own income/expense tracking (Wave → Google Sheet close-out),
-// covering everything before this tracker started recording real data on Aug 1, 2026. Verified
+// covering everything before this tracker takes over on Sep 1, 2026. Verified
 // against the document's own annual totals before use — 2025: 7469.31+2874.00+3194.00=13537.31 ✓,
-// 2026 income (Jan-Jul) sums to 8832.50, 2026 expenses (Jan-Jul) sum to 6094.35 — both check out
-// against the source PDF's own running totals. August 2026 is deliberately NOT included here even
-// though the source document has a figure for it — that month is already covered by live app
-// tracking (REPORTS_START_DATE), and including it here too would double-count it. Months not
+// 2026 income (Jan-Aug) sums to 9931.50, 2026 expenses (Jan-Aug) sum to 6614.11 — both match
+// the source PDF's own annual totals. August 2026 is included here (Nov 2026 decision: rely on
+// the spreadsheet through August and the app from Sep 1) — it must stay before REPORTS_START_DATE
+// so live app data never double-counts it. Months not
 // listed had no recorded activity (not zero — just not tracked that month), so they're omitted.
 // 2025 income was only recorded per tax period (Apr-May, Jun-Aug, Sep-Dec), not per month.
 // The income chart spreads each period evenly across its months so 2025 reads as a fair line;
@@ -3495,6 +3496,7 @@ const HISTORICAL_FINANCIALS = [
   { year: 2026, month: 5, income: 1146.00, expenses: 1129.64 },
   { year: 2026, month: 6, income: 2095.00, expenses: 1753.26 },
   { year: 2026, month: 7, income: 1703.50, expenses: 1638.02 },
+  { year: 2026, month: 8, income: 1099.00, expenses: 519.76 },
 ];
 
 // Builds one combined month-by-month dataset spanning the historical import and everything
