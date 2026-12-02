@@ -3974,7 +3974,7 @@ function ReportsPanel({ orders, timeLogs, monthlyExpenses, workProgress, rates, 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap gap-2">
-        {[["overview", "Overview"], ["jobs", "Jobs"], ["time", "Time"], ["expenses", "Financials"]].map(([id, label]) => (
+        {[["overview", "Overview"], ["jobs", "Jobs"], ["time", "Time"], ["expenses", "Financials"], ["metro", "Metro"]].map(([id, label]) => (
           <button
             key={id}
             onClick={() => setReportTab(id)}
@@ -4391,6 +4391,64 @@ function ReportsPanel({ orders, timeLogs, monthlyExpenses, workProgress, rates, 
           </div>
         </div>
       )}
+
+      {reportTab === "metro" && (() => {
+        // Every whole-door job sent through Metro Screenworks this year (by drop-off or order date).
+        const yr = String(now.getFullYear());
+        const metroOrders = orders
+          .filter((o) => o.fullPatioReplacement && ((o.dropOffDate || "").startsWith(yr) || (o.subcontractorOrderedDate || "").startsWith(yr)))
+          .sort((a, b) => ((a.subcontractorOrderedDate || a.dropOffDate || "") < (b.subcontractorOrderedDate || b.dropOffDate || "") ? -1 : 1));
+        const cols = ["Ordered", "Metro job #", "Customer", "Status at Metro", "Charged", "Notes"];
+        const rowsData = metroOrders.map((o) => [
+          o.subcontractorOrderedDate || "",
+          o.subcontractorJobNumber || "",
+          o.customerName || "",
+          (metroStatusById[o.metroStatus] || METRO_STATUSES[0]).label,
+          Number(o.fullPatioReplacementPrice) > 0 ? String(Number(o.fullPatioReplacementPrice)) : "",
+          (o.notes || "").replace(/\s+/g, " ").trim(),
+        ]);
+        const csv = [cols, ...rowsData].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+        const tsv = [cols, ...rowsData].map((r) => r.join("\t")).join("\n");
+        const downloadCsv = () => {
+          const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+          const a = document.createElement("a");
+          a.href = url; a.download = `metro-screenworks-orders-${yr}.csv`;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        };
+        const totalCharged = metroOrders.reduce((t, o) => t + (Number(o.fullPatioReplacementPrice) || 0), 0);
+        return (
+          <div className="rounded-2xl p-4 space-y-3" style={{ background: COLORS.canvasDark }}>
+            <p className="text-xs font-display uppercase tracking-wide" style={{ color: COLORS.inkSoft }}>Metro Screenworks orders, {yr}</p>
+            {metroOrders.length === 0 ? (
+              <p className="font-body text-sm" style={{ color: COLORS.inkSoft }}>No whole-door orders this year.</p>
+            ) : (
+              <>
+                <p className="font-body text-sm" style={{ color: COLORS.ink }}>{metroOrders.length} order{metroOrders.length === 1 ? "" : "s"} · {formatMoney(totalCharged)} charged to customers</p>
+                <div className="space-y-2">
+                  {metroOrders.map((o) => (
+                    <div key={o.id} className="rounded-md p-2.5" style={{ background: COLORS.white, border: `1px solid ${COLORS.line}` }}>
+                      <div className="flex justify-between gap-2">
+                        <span className="font-display text-sm" style={{ color: COLORS.ink }}>{o.customerName}</span>
+                        <span className="font-body text-sm" style={{ color: COLORS.ink }}>{Number(o.fullPatioReplacementPrice) > 0 ? formatMoney(Number(o.fullPatioReplacementPrice)) : "no price"}</span>
+                      </div>
+                      <p className="font-body text-xs" style={{ color: COLORS.inkSoft }}>
+                        {o.subcontractorOrderedDate ? `Ordered ${formatDate(o.subcontractorOrderedDate)}` : `Dropped off ${formatDate(o.dropOffDate)}`}
+                        {o.subcontractorJobNumber ? ` · Job #${o.subcontractorJobNumber}` : ""} · {(metroStatusById[o.metroStatus] || METRO_STATUSES[0]).label}
+                      </p>
+                      {o.notes && <p className="font-body text-xs mt-1" style={{ color: COLORS.inkSoft }}>{o.notes}</p>}
+                    </div>
+                  ))}
+                </div>
+                <div className="flex gap-4">
+                  <button type="button" onClick={downloadCsv} className="font-display text-xs uppercase tracking-wide underline" style={{ color: COLORS.slate }}>Download CSV</button>
+                  <button type="button" onClick={() => { try { navigator.clipboard.writeText(tsv); } catch (e) {} }} className="font-display text-xs uppercase tracking-wide underline" style={{ color: COLORS.slate }}>Copy list</button>
+                </div>
+              </>
+            )}
+          </div>
+        );
+      })()}
 
       {reportTab === "expenses" && (
         <div className="space-y-4">
