@@ -901,6 +901,34 @@ function OrderForm({ initialData, onSubmit, onCancel, submitLabel, rates, allOrd
       .sort((a, b) => (a.dropOffDate < b.dropOffDate ? 1 : -1));
   })();
 
+  // Distinct past customers among the matches (newest first), each with the latest contact info
+  // we have for them, so we can offer / apply a fill-in of any blank contact fields.
+  const pastCustomers = (() => {
+    const seen = new Map();
+    repeatCustomerOrders.forEach((o) => {
+      const key = (o.phone || "").replace(/\D/g, "") || (o.customerName || "").trim().toLowerCase();
+      if (!key) return;
+      const c = seen.get(key) || { name: "", phone: "", email: "" };
+      if (!c.name && o.customerName) c.name = o.customerName.trim();
+      if (!c.phone && o.phone) c.phone = o.phone;
+      if (!c.email && o.email) c.email = o.email;
+      seen.set(key, c);
+    });
+    return [...seen.values()];
+  })();
+  const fillFromCustomer = (c) => setForm((f) => ({ ...f, customerName: f.customerName.trim() ? f.customerName : c.name, phone: f.phone.trim() ? f.phone : c.phone, email: f.email.trim() ? f.email : c.email }));
+  // Auto-fill blank contact fields once the typed name or full phone number exactly identifies
+  // one past customer. Fields you've already typed are never overwritten.
+  useEffect(() => {
+    if (pastCustomers.length !== 1) return;
+    const c = pastCustomers[0];
+    const nameExact = form.customerName.trim().toLowerCase() === c.name.toLowerCase();
+    const phoneExact = form.phone.replace(/\D/g, "").length >= 10 && form.phone.replace(/\D/g, "") === c.phone.replace(/\D/g, "");
+    if (!nameExact && !phoneExact) return;
+    if ((!form.phone.trim() && c.phone) || (!form.email.trim() && c.email) || (!form.customerName.trim() && c.name)) fillFromCustomer(c);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form.customerName, form.phone, form.email, pastCustomers.length]);
+
   const screenSubtotal = autoScreenSubtotal(form, rates);
   const patioSubtotal = autoPatioPrice(form, rates);
   const rushSurcharge = rushSurchargeFor(form, rates);
@@ -1043,6 +1071,11 @@ function OrderForm({ initialData, onSubmit, onCancel, submitLabel, rates, allOrd
               <p className="font-body text-xs mt-0.5" style={{ color: COLORS.inkSoft }}>
                 Most recent: {formatDate(mostRecent.dropOffDate)}{parts.length > 0 ? ` — ${parts.join(", ")}` : ""} — {formatMoney(total)}
               </p>
+              {pastCustomers.filter((c) => (!form.phone.trim() && c.phone) || (!form.email.trim() && c.email) || (!form.customerName.trim() && c.name)).slice(0, 4).map((c, i) => (
+                <button key={i} type="button" onClick={() => fillFromCustomer(c)} className="block w-full text-left font-body text-xs underline mt-1.5" style={{ color: COLORS.slate }}>
+                  Fill in {[c.name, c.phone, c.email].filter(Boolean).join(" · ")}
+                </button>
+              ))}
             </div>
           );
         })()}
