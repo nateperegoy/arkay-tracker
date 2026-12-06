@@ -3684,6 +3684,99 @@ function IncomeCompareChart({ monthlyFinancials }) {
   );
 }
 
+// Materials report defaults, from the Price Checker sheet (Dec 2026). All editable in the report.
+const MATERIALS_DEFAULTS = {
+  rollPrice: "55.68",      // Adfors 36in x 100 ft, Home Depot, free delivery
+  rollFeet: "100",
+  avgScreenInches: "40",   // average mesh used per screen, including waste
+  splinePerFt: "0.044",    // 0.14 spline, 1920 ft, Zoro
+  splineFtPerScreen: "13",
+  frameCostPerFt: "0.61",  // 5/16 white, Lowe's
+  hardwarePerCustom: "1.35", // 4 corners + 2 tabs + 2 springs per custom frame
+};
+
+function MaterialsReport({ orders }) {
+  const [a, setA] = useState(() => {
+    try { return { ...MATERIALS_DEFAULTS, ...(JSON.parse(localStorage.getItem("arkay-materials-assumptions") || "{}")) }; } catch (e) { return { ...MATERIALS_DEFAULTS }; }
+  });
+  const setField = (k) => (e) => {
+    const next = { ...a, [k]: e.target.value };
+    setA(next);
+    try { localStorage.setItem("arkay-materials-assumptions", JSON.stringify(next)); } catch (err) {}
+  };
+  const n = (k) => Number(a[k]) || 0;
+  const today = todayISO();
+  const sample = orders.filter((o) => {
+    const d = revenueAnchorDate(o);
+    return d && d >= REPORTS_START_DATE && d <= today && (Number(o.screenPrice) || 0) > 0;
+  });
+  const extra = (o) => (o.customScreensExtra || []).reduce((t, c) => t + (Number(c.qty) || 0), 0);
+  const screens = sample.reduce((t, o) => t + (Number(o.numScreens) || 0) + (Number(o.numScreensPremium) || 0) + (Number(o.numScreensCustom) || 0) + extra(o), 0);
+  const customFrames = sample.reduce((t, o) => t + (Number(o.numScreensCustom) || 0) + extra(o), 0);
+  const frameFeet = sample.reduce((t, o) => t + (Number(o.frameFeet) || 0), 0);
+  const revenue = sample.reduce((t, o) => t + (Number(o.screenPrice) || 0), 0);
+  const meshFeet = (screens * n("avgScreenInches")) / 12;
+  const rollsUsed = n("rollFeet") > 0 ? meshFeet / n("rollFeet") : 0;
+  const meshCost = (n("rollFeet") > 0 ? n("rollPrice") / n("rollFeet") : 0) * meshFeet;
+  const splineCost = screens * n("splineFtPerScreen") * n("splinePerFt");
+  const frameCost = frameFeet * n("frameCostPerFt");
+  const hardwareCost = customFrames * n("hardwarePerCustom");
+  const totalCost = meshCost + splineCost + frameCost + hardwareCost;
+  const margin = revenue - totalCost;
+  const per = (v, d) => (d > 0 ? formatMoney(v / d) : "—");
+  const inputCls = "w-full rounded-md border px-2 py-2 text-sm font-body bg-white";
+  const inputStyle = { borderColor: COLORS.line, color: COLORS.ink };
+  const fields = [
+    ["rollPrice", "Mesh roll price ($)"], ["rollFeet", "Roll length (ft)"], ["avgScreenInches", "Avg mesh per screen (in)"],
+    ["splinePerFt", "Spline ($/ft)"], ["splineFtPerScreen", "Spline per screen (ft)"], ["frameCostPerFt", "Frame ($/ft)"],
+    ["hardwarePerCustom", "Corners/tabs/springs per custom frame ($)"],
+  ];
+  const Row = ({ label, value, strong }) => (
+    <div className="flex justify-between gap-2 font-body text-sm" style={{ color: COLORS.ink }}>
+      <span style={{ color: strong ? COLORS.ink : COLORS.inkSoft }}>{label}</span>
+      <span className={strong ? "font-semibold" : ""}>{value}</span>
+    </div>
+  );
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border bg-white p-4 space-y-2" style={{ borderColor: COLORS.line }}>
+        <p className="font-display text-sm uppercase tracking-wide" style={{ color: COLORS.ink }}>Materials, {formatDate(REPORTS_START_DATE)} to today</p>
+        {sample.length === 0 ? (
+          <p className="font-body text-sm" style={{ color: COLORS.inkSoft }}>No picked-up screen jobs in this window yet.</p>
+        ) : (
+          <>
+            <Row label="Jobs / screens" value={`${sample.length} jobs · ${screens} screens`} />
+            <Row label="Screen revenue (incl. frames, hardware)" value={formatMoney(revenue)} />
+            <Row label={`Mesh (~${meshFeet.toFixed(0)} ft, ${rollsUsed.toFixed(2)} rolls)`} value={formatMoney(meshCost)} />
+            <Row label="Spline" value={formatMoney(splineCost)} />
+            <Row label={`Frame (${frameFeet} ft)`} value={formatMoney(frameCost)} />
+            <Row label={`Corners/tabs/springs (${customFrames} custom)`} value={formatMoney(hardwareCost)} />
+            <div className="border-t pt-2 space-y-1" style={{ borderColor: COLORS.line }}>
+              <Row strong label="Materials cost" value={`${formatMoney(totalCost)} (${revenue > 0 ? Math.round((totalCost / revenue) * 100) : 0}% of revenue)`} />
+              <Row strong label="Left after materials" value={formatMoney(margin)} />
+              <Row label="Materials per screen" value={per(totalCost, screens)} />
+              <Row label="Revenue per screen" value={per(revenue, screens)} />
+              <Row label="Left after materials, per mesh roll used" value={rollsUsed > 0 ? formatMoney(margin / rollsUsed) : "—"} />
+            </div>
+          </>
+        )}
+        <p className="font-body text-xs" style={{ color: COLORS.inkSoft }}>Estimates: the app doesn't record screen sizes, so mesh and spline use the averages below. Patio doors and your time aren't included.</p>
+      </div>
+      <div className="rounded-lg border bg-white p-4" style={{ borderColor: COLORS.line }}>
+        <p className="font-display text-xs uppercase tracking-wide mb-2" style={{ color: COLORS.inkSoft }}>Assumptions (saved on this device)</p>
+        <div className="grid grid-cols-2 gap-3 items-end" style={{ gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)" }}>
+          {fields.map(([k, label]) => (
+            <div key={k}>
+              <label className="block text-xs font-body mb-1" style={{ color: COLORS.inkSoft }}>{label}</label>
+              <input type="number" inputMode="decimal" step="any" className={inputCls} style={inputStyle} value={a[k]} onChange={setField(k)} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ReportsPanel({ orders, timeLogs, monthlyExpenses, workProgress, rates, onSaveExpense }) {
   const now = new Date();
   // Lets a month's logged expenses be corrected after saving (Financials → monthly list).
@@ -4054,7 +4147,7 @@ function ReportsPanel({ orders, timeLogs, monthlyExpenses, workProgress, rates, 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap gap-2">
-        {[["overview", "Overview"], ["jobs", "Jobs"], ["time", "Time"], ["expenses", "Financials"], ["metro", "Metro"]].map(([id, label]) => (
+        {[["overview", "Overview"], ["jobs", "Jobs"], ["time", "Time"], ["expenses", "Financials"], ["materials", "Materials"], ["metro", "Metro"]].map(([id, label]) => (
           <button
             key={id}
             onClick={() => setReportTab(id)}
@@ -4471,6 +4564,8 @@ function ReportsPanel({ orders, timeLogs, monthlyExpenses, workProgress, rates, 
           </div>
         </div>
       )}
+
+      {reportTab === "materials" && <MaterialsReport orders={orders} />}
 
       {reportTab === "metro" && (() => {
         // Every whole-door job sent through Metro Screenworks this year (by drop-off or order date).
