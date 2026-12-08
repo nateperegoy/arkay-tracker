@@ -6763,8 +6763,15 @@ function InternalTracker() {
               </button>
             </div>
           ) : (
+            <>
+            {(() => {
+              const emptyCols = STATUSES.filter((s) => s.id !== "closed" && s.id !== "new_order" && grouped[s.id].length === 0);
+              return emptyCols.length > 0 ? (
+                <p className="text-xs font-body mb-2 px-1" style={{ color: COLORS.inkSoft }}>Nothing in: {emptyCols.map((s) => s.label).join(", ")}</p>
+              ) : null;
+            })()}
             <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2 snap-x snap-mandatory">
-              {STATUSES.filter((s) => s.id !== "closed").map((s) => (
+              {STATUSES.filter((s) => s.id !== "closed" && (s.id === "new_order" || grouped[s.id].length > 0)).map((s) => (
                 <div key={s.id} className="flex-shrink-0 snap-start" style={{ width: 290 }}>
                   <div className="mb-3 px-1">
                     <div className="flex items-center gap-2">
@@ -6805,6 +6812,7 @@ function InternalTracker() {
                 </div>
               ))}
             </div>
+            </>
           )
         ) : view === "pickup" ? (
           <PickupPanel orders={orders} onEdit={openEdit} onDelete={deleteOrder} onStatusChange={changeStatus} rates={rates} onLookupCustomer={lookupCustomer} />
