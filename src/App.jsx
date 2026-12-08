@@ -4885,23 +4885,23 @@ function QuickLinksPanel({ rates, orders }) {
   const items = [
     {
       key: "guide",
-      label: "Measuring Guide",
+      label: "Order - Measuring Guide",
       value: MEASURING_GUIDE_LINK,
       short: true,
     },
     {
       key: "pricingQuick",
-      label: "Quick Pricing Reply",
+      label: "Pricing - Quick Reply",
       value: `Standard window screens are $${rates.screen} each, and standard patio door screens are $${rates.patioDoor} each. Let me know if you'd like more details!`,
     },
     {
       key: "pricingFull",
-      label: "Full Info (Pricing, Pickup, Payment)",
+      label: "Pricing - Full Info",
       value: `Here's how it works:\n\nStandard window screens are $${rates.screen} each, larger screens are $${rates.screenPremium - rates.screen} more and standard patio door screens (if needed) are $${rates.patioDoor} each. Turnaround is usually about ${rates.turnaroundDays} days.\n\nYou can drop off at ${BUSINESS_ADDRESS}. Please tape your name and number to one of your items — it helps me keep everyone's items straight.\n\nPayment is due at pickup — cash is preferred. If I'm not home when you come back, there's a secure drop box at the front door where you can leave your payment.`,
     },
     {
       key: "readyForPickup",
-      label: "Ready for Pick Up",
+      label: "Order - Ready for Pick Up",
       value: `Hi${trimmedName ? ` ${trimmedName}` : " there"},\n\nI just wrapped your order and it's ready for pick up. No need to arrange a particular time — just let me know what day you'd like to be by and I'll have it out.\n\nYour total is ${orderTotal.trim() ? `$${orderTotal.trim()}` : "[insert total]"}.\n${itemizedText}\n\nThere's a drop box at my front door where you can leave a payment. I take Venmo, Zelle and check but I prefer cash if you can do it.\n\nAfter pick up is complete, I'll follow up with a link to leave a review.\n\nThanks!\nNate`,
     },
     {
@@ -4911,15 +4911,18 @@ function QuickLinksPanel({ rates, orders }) {
     },
     {
       key: "requestReview",
-      label: "Request Review",
+      label: "Request Review - Haven't Agreed",
       value: `Hi${trimmedName ? ` ${trimmedName}` : " there"},\n\nThanks again for your business! If you have a minute, a quick review on Google or Facebook would really help a small business like mine.\n\nGoogle: ${GOOGLE_REVIEW_LINK}\nFacebook: ${FACEBOOK_REVIEW_LINK}\n\nThanks!\nNate`,
     },
     {
       key: "requestReviewBelated",
-      label: "Belated Request (a few weeks later)",
+      label: "Request Review - Belated Request",
       value: `Hi${trimmedName ? ` ${trimmedName}` : ""},\n\nThanks again for your business! If you have a couple minutes, a review on Google or Facebook would go a long way for my new screen business.\n\nGoogle: ${GOOGLE_REVIEW_LINK}\nFacebook: ${FACEBOOK_REVIEW_LINK}\n\nThanks!\nNate`,
     },
   ];
+
+  const QUICK_LINK_ORDER = ["sendReviewAgreed", "requestReview", "requestReviewBelated", "pricingQuick", "pricingFull", "readyForPickup", "guide"];
+  items.sort((a, b) => QUICK_LINK_ORDER.indexOf(a.key) - QUICK_LINK_ORDER.indexOf(b.key));
 
   const copy = async (key, value) => {
     setCopiedKey(key);
