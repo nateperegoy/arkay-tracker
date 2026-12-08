@@ -4892,7 +4892,7 @@ function QuickLinksPanel({ rates, orders }) {
     {
       key: "pricingQuick",
       label: "Pricing - Quick Reply",
-      value: `Standard window screens are $${rates.screen} each, and standard patio door screens are $${rates.patioDoor} each. Let me know if you'd like more details!`,
+      value: `Window screens are $${rates.screen} each (${LARGE_SCREEN_LABEL} is $${rates.screenPremium}), and patio door screens start at $${rates.patioDoor}. I can also build new window screen frames to your size.\n\nYou drop them off at my Littleton shop. Window screens are usually ready in about ${rates.turnaroundDays} days (patio doors take a bit longer). If you tell me what you have, I'll send an exact price.`,
     },
     {
       key: "pricingFull",
