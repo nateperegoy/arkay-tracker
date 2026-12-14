@@ -4910,7 +4910,7 @@ function QuickLinksPanel({ rates, orders }) {
     {
       key: "pricingQuick",
       label: "Pricing - Quick Reply",
-      value: `Window screens are $${rates.screen} each (${LARGE_SCREEN_LABEL} is $${rates.screenPremium}), and patio door screens start at $${rates.patioDoor}. I can also build new window screen frames to your size.\n\nYou drop them off at my Littleton shop. Window screens are usually ready in about ${rates.turnaroundDays} days (patio doors take a bit longer). If you tell me what you have, I'll send an exact price.`,
+      value: `Window screens are $${rates.screen} each (${LARGE_SCREEN_LABEL} is $${rates.screenPremium}), and patio door screens start at $${rates.patioDoor}. I can also build new window screen frames to your size.\n\nYou drop them off at my Littleton shop. Window and patio door screens are usually ready in about ${rates.turnaroundDays} days or less. If you tell me what you have, I'll send an exact price.`,
     },
     {
       key: "pricingFull",
@@ -6070,7 +6070,7 @@ function CustomerRequestForm({ initialRequestType, onBackToLanding }) {
                 <h2 className="font-display text-xl uppercase tracking-wide" style={{ color: COLORS.ink }}>{firstName ? `Thanks, ${firstName}!` : "Thanks!"}</h2>
                 {form.requestType === "estimate" && (
                   <p className="font-body text-sm mt-3" style={{ color: COLORS.inkSoft }}>
-                    {`I'll review your details and follow up at ${form.phone || "the number you provided"} — screens usually take about ${rates.turnaroundDays} days, and patio doors take a bit longer.`}
+                    {`I'll review your details and follow up at ${form.phone || "the number you provided"} — window and patio door screens are usually ready in ${rates.turnaroundDays} days or less.`}
                   </p>
                 )}
                 {form.requestType === "dropoff" && (
