@@ -333,6 +333,24 @@ function voiceLink(raw) {
 // before writing to the clipboard — the "\n"-only strings are still what's used for the
 // in-app preview (which relies on CSS to render "\n" as a line break) and for anything else
 // that isn't headed for an external paste target.
+// Pings Todoist (via our own server endpoint) so Nate gets a phone notification the moment a
+// customer submits a form. Fire-and-forget: it must never slow down or break the customer's submit.
+function notifyNewRequest(submission) {
+  try {
+    fetch("/api/notify-request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        customerName: submission.customerName,
+        phone: submission.phone,
+        requestType: submission.requestType,
+        note: submission.message || submission.notes || "",
+      }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch (e) {}
+}
+
 function toClipboardText(s) {
   return (s || "").replace(/\r\n/g, "\n").replace(/\n/g, "\r\n");
 }
@@ -5387,6 +5405,7 @@ function CustomerRequestForm({ initialRequestType, onBackToLanding }) {
         existing = [];
       }
       await window.storage.set("customer-submissions", JSON.stringify([submission, ...existing]), false);
+      notifyNewRequest(submission);
       if (form.needsMeasuringGuide) {
         try {
           let existingTasks = [];
@@ -6192,6 +6211,7 @@ function QuestionForm({ onBackToLanding }) {
         existing = [];
       }
       await window.storage.set("customer-submissions", JSON.stringify([submission, ...existing]), false);
+      notifyNewRequest(submission);
     } catch (e) {
       // Same as the estimate form: never block the customer's thank-you over a save hiccup.
     }
