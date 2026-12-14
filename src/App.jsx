@@ -6087,7 +6087,7 @@ function CustomerRequestForm({ initialRequestType, onBackToLanding }) {
                       </div>
                       <div className="flex items-start gap-2.5">
                         <Clock size={16} color={COLORS.sage} style={{ marginTop: 2, flexShrink: 0 }} />
-                        <p className="font-body text-sm" style={{ color: COLORS.inkSoft }}>Turnaround for window and patio door screens is about {rates.turnaroundDays === 1 ? "a day" : `${rates.turnaroundDays} days`}. New patio doors take about {rates.patioTurnaroundDays} days.</p>
+                        <p className="font-body text-sm" style={{ color: COLORS.inkSoft }}>Turnaround for window and patio door screens is about {rates.turnaroundDays === 1 ? "a day" : `${rates.turnaroundDays} days`} or less.{wantsFullDoor ? ` New patio doors take about ${rates.patioTurnaroundDays} days.` : ""}</p>
                       </div>
                       <div className="flex items-start gap-2.5">
                         <Banknote size={16} color={COLORS.sage} style={{ marginTop: 2, flexShrink: 0 }} />
