@@ -63,6 +63,19 @@ export default async function handler(req, res) {
       const errText = await tRes.text();
       return res.status(tRes.status).json({ error: `Couldn't create task: ${errText}` });
     }
+    // Belt and suspenders: also attach an explicit push reminder at the due time, so the ping
+    // doesn't depend on Todoist's "at time of task" default. Best effort: the task already exists.
+    try {
+      const created = await tRes.json();
+      if (created && created.id) {
+        await fetch("https://api.todoist.com/api/v1/reminders", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ item_id: created.id, reminder_type: "relative", minute_offset: 0, service: "push" }),
+        });
+      }
+    } catch (e) {}
+
     return res.status(200).json({ success: true });
   } catch (e) {
     return res.status(500).json({ error: e.message });
